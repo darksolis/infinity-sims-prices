@@ -1,0 +1,46 @@
+name: Auction house prices
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Read the auction houses but save nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-prices
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # The last snapshot's auctions, to estimate what sold since.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .market-state
+          key: market-state-${{ github.run_id }}
+          restore-keys: market-state-
+      - name: Read the auction houses and save prices
+        env:
+          BNET_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID }}
+          BNET_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MARKET_REGIONS: ${{ vars.MARKET_REGIONS }}
+        run: node scripts/market/fetch-prices.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+      - uses: actions/cache/save@v4
+        if: ${{ !inputs.dry_run }}
+        with:
+          path: .market-state
+          key: market-state-${{ github.run_id }}
