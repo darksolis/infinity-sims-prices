@@ -6,7 +6,7 @@
 //   node scripts/market/fetch-prices.mjs --dry-run  fetch and print a summary, upload nothing
 //
 // Needs BNET_CLIENT_ID and BNET_CLIENT_SECRET (a client from develop.battle.net), and for uploads
-// SUPABASE_SERVICE_ROLE_KEY. The Supabase address comes from config/site.json. MARKET_REGIONS overrides the regions in
+// SUPABASE_SERVICE_ROLE_KEY (a Supabase "secret key", sb_secret_..., which replaced service_role, D246). The Supabase address comes from config/site.json. MARKET_REGIONS overrides the regions in
 // config/market.json ("us,eu").
 //
 // The Forever endpoints aren't documented by Blizzard yet; these are the ones that work (checked 2026-12-04):
@@ -127,7 +127,7 @@ async function supabase(p, body, prefer) {
   const key = env('SUPABASE_SERVICE_ROLE_KEY');
   const res = await fetch(`${url}${p}`, {
     method: 'POST',
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    headers: { apikey: key, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Supabase ${p}: ${res.status} ${(await res.text()).slice(0, 300)}`);
