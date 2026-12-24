@@ -15,7 +15,7 @@
 //   /data/wow/ruleset/{id}/auctions/{house}          a house's auctions
 //   /data/wow/ruleset/{id}/auctions/{house}/commodities
 // all in the dynamic-forever-{region} namespace. Every ruleset lists the same houses, so each house is read once.
-// Blizzard's API terms: at most 36,000 calls an hour (we make about 50), and nothing kept past 30 days (the
+// Blizzard's API terms: at most 36,000 calls an hour (we make about 35 a region), and nothing kept past 30 days (the
 // database drops it).
 //
 // Sales are estimated by comparing each house with the last snapshot (core.mjs soldSince). The last snapshot's
@@ -155,8 +155,13 @@ async function main() {
   log(`## Auction house prices\n\nEvery item in ${regions.join(', ')}.\n`);
   const bearer = await token();
   const houses = [];
-  for (const region of regions) houses.push(...(await readRegion(region, bearer)));
-  if (seen && failed === seen) throw new Error('No house could be read.');
+  // One region being down doesn't cost the others their update (D249).
+  let down = 0;
+  for (const region of regions) {
+    try { houses.push(...(await readRegion(region, bearer))); }
+    catch (e) { down++; console.log(`::warning::${region.toUpperCase()} could not be read: ${e.message}`); log(`- ${region.toUpperCase()}: failed (${e.message})`); }
+  }
+  if (down === regions.length || (seen && failed === seen)) throw new Error('No house could be read.');
   if (!houses.length) log('\nNo new snapshots to save.');
   if (dryRun) log(`\nDry run: ${houses.reduce((s, h) => s + h.rows.length, 0)} rows not uploaded.`);
   else {
